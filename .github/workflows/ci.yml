@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - develop
+      - feature/llm-integration
 
   pull_request:
     branches:
@@ -31,6 +32,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
 
       - name: Install Dependencies
         run: |
