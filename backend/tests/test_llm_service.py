@@ -5,7 +5,10 @@ from app.services.llm_service import LLMService
 
 
 @patch("app.services.llm_service.genai.Client")
-def test_generate_response_success(mock_client):
+@patch("app.services.llm_service.settings")
+def test_generate_response_success(mock_settings, mock_client):
+
+    mock_settings.GEMINI_API_KEY = "test-api-key"
 
     mock_response = MagicMock()
     mock_response.text = "RAG stands for Retrieval-Augmented Generation."
