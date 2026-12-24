@@ -16,6 +16,7 @@ class DocumentResponse(BaseModel):
     filename: str
     total_pages: int
     pages: list[dict]
+    metadata: dict
 
 
 @router.post("/upload", response_model=DocumentResponse)
@@ -53,10 +54,11 @@ async def upload_document(file: UploadFile = File(...)):
         result = document_service.extract_text_from_bytes(file_content)
 
         return DocumentResponse(
-            filename=file.filename,
-            total_pages=result["total_pages"],
-            pages=result["pages"]
-        )
+         filename=file.filename,
+         total_pages=result["total_pages"],
+         pages=result["pages"],
+         metadata=result["metadata"]
+)
 
     except HTTPException:
         raise

@@ -1,3 +1,4 @@
+import os
 import re
 import pymupdf
 
@@ -8,7 +9,12 @@ class DocumentService:
 
         try:
             with pymupdf.open(file_path) as document:
-                return self._extract_pages(document)
+                file_size = os.path.getsize(file_path)
+
+                return self._extract_pages(
+                    document,
+                    file_size
+                )
 
         except ValueError:
             raise
@@ -26,7 +32,10 @@ class DocumentService:
                 filetype="pdf"
             ) as document:
 
-                return self._extract_pages(document)
+                return self._extract_pages(
+                    document,
+                    len(file_content)
+                )
 
         except ValueError:
             raise
@@ -41,30 +50,42 @@ class DocumentService:
         if not text:
             return ""
 
-        # Normalize line endings
         text = text.replace("\r\n", "\n").replace("\r", "\n")
 
-        # Remove unwanted control characters while preserving tabs and newlines
         text = re.sub(
             r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]",
             "",
             text
         )
 
-        # Replace multiple spaces and tabs with a single space
         text = re.sub(r"[^\S\n]+", " ", text)
 
-        # Remove unnecessary spaces at the beginning and end of each line
         lines = [line.strip() for line in text.split("\n")]
 
         text = "\n".join(lines)
 
-        # Reduce excessive blank lines
         text = re.sub(r"\n{3,}", "\n\n", text)
 
         return text.strip()
 
-    def _extract_pages(self, document):
+    def extract_metadata(self, document, file_size: int) -> dict:
+
+        pdf_metadata = document.metadata or {}
+
+        return {
+            "title": pdf_metadata.get("title") or None,
+            "author": pdf_metadata.get("author") or None,
+            "subject": pdf_metadata.get("subject") or None,
+            "keywords": pdf_metadata.get("keywords") or None,
+            "creator": pdf_metadata.get("creator") or None,
+            "producer": pdf_metadata.get("producer") or None,
+            "creation_date": pdf_metadata.get("creationDate") or None,
+            "modification_date": pdf_metadata.get("modDate") or None,
+            "page_count": len(document),
+            "file_size_bytes": file_size
+        }
+
+    def _extract_pages(self, document, file_size: int):
 
         if document.is_encrypted:
             raise ValueError(
@@ -89,7 +110,13 @@ class DocumentService:
                 "text": cleaned_text
             })
 
+        metadata = self.extract_metadata(
+            document,
+            file_size
+        )
+
         return {
             "total_pages": len(extracted_pages),
-            "pages": extracted_pages
+            "pages": extracted_pages,
+            "metadata": metadata
         }
