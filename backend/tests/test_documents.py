@@ -11,18 +11,30 @@ client = TestClient(app)
 def test_upload_pdf_success(mock_extract):
 
     mock_extract.return_value = {
-        "total_pages": 2,
-        "pages": [
-            {
-                "page_number": 1,
-                "text": "Introduction to Data Structures"
-            },
-            {
-                "page_number": 2,
-                "text": "Types of Data Structures"
-            }
-        ]
+    "total_pages": 2,
+    "pages": [
+        {
+            "page_number": 1,
+            "text": "Introduction to Data Structures"
+        },
+        {
+            "page_number": 2,
+            "text": "Types of Data Structures"
+        }
+    ],
+    "metadata": {
+        "title": "Data Structures",
+        "author": "Test Author",
+        "subject": "Computer Science",
+        "keywords": "DSA, Algorithms",
+        "creator": "Microsoft Word",
+        "producer": "PyMuPDF",
+        "creation_date": None,
+        "modification_date": None,
+        "page_count": 2,
+        "file_size_bytes": 1024
     }
+}
 
     pdf_content = b"%PDF-1.4 sample PDF content"
 
