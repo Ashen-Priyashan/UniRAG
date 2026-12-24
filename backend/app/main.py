@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.core.config import settings
 from app.api.v1.ai import router as ai_router
+from app.api.v1.documents import router as documents_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -10,6 +11,11 @@ app = FastAPI(
 
 app.include_router(
     ai_router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    documents_router,
     prefix="/api/v1"
 )
 

@@ -1,0 +1,124 @@
+from fastapi.testclient import TestClient
+from unittest.mock import patch
+
+from app.main import app
+
+
+client = TestClient(app)
+
+
+@patch("app.api.v1.documents.DocumentService.extract_text_from_bytes")
+def test_upload_pdf_success(mock_extract):
+
+    mock_extract.return_value = {
+    "total_pages": 2,
+    "pages": [
+        {
+            "page_number": 1,
+            "text": "Introduction to Data Structures"
+        },
+        {
+            "page_number": 2,
+            "text": "Types of Data Structures"
+        }
+    ],
+    "metadata": {
+        "title": "Data Structures",
+        "author": "Test Author",
+        "subject": "Computer Science",
+        "keywords": "DSA, Algorithms",
+        "creator": "Microsoft Word",
+        "producer": "PyMuPDF",
+        "creation_date": None,
+        "modification_date": None,
+        "page_count": 2,
+        "file_size_bytes": 1024
+    }
+}
+
+    pdf_content = b"%PDF-1.4 sample PDF content"
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "sample.pdf",
+                pdf_content,
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["filename"] == "sample.pdf"
+    assert data["total_pages"] == 2
+    assert len(data["pages"]) == 2
+
+
+def test_upload_invalid_file_type():
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "sample.txt",
+                b"This is a text file",
+                "text/plain"
+            )
+        }
+    )
+
+    assert response.status_code == 415
+
+
+def test_upload_empty_file():
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "empty.pdf",
+                b"",
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 400
+
+
+def test_upload_large_file():
+
+    large_content = b"A" * (10 * 1024 * 1024 + 1)
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "large.pdf",
+                large_content,
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 413
+
+
+def test_upload_invalid_pdf():
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "invalid.pdf",
+                b"This is not a valid PDF",
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 400

@@ -3,9 +3,7 @@ name: UniRAG CI
 on:
   push:
     branches:
-      - main
-      - develop
-      - feature/llm-integration
+      - "**"
 
   pull_request:
     branches:
