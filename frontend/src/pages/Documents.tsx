@@ -100,7 +100,7 @@ function Documents() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-white text-blue-700 shadow-sm"><FileText size={22} /></div>
           <p className="mt-4 text-sm font-semibold text-slate-800">Drop a PDF here</p>
           <p className="mt-1 text-xs text-slate-500">or browse your device · PDF up to 10 MB</p>
-          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50">
+          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50">
             Browse files
           </button>
           <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" onChange={handleInputChange} className="sr-only" aria-label="Choose a PDF file" />
@@ -113,10 +113,10 @@ function Documents() {
               <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-800">{selectedFile.name}</p><p className="text-xs text-slate-500">{formatFileSize(selectedFile.size)}</p></div>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handleUpload} disabled={isUploading} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+              <button type="button" onClick={handleUpload} disabled={isUploading} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
                 {isUploading ? <><LoaderCircle size={16} className="animate-spin" />{uploadProgress >= 100 ? "Processing PDF" : `Uploading ${uploadProgress}%`}</> : <><Upload size={15} />Upload PDF</>}
               </button>
-              <button type="button" onClick={() => setSelectedFile(null)} disabled={isUploading} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50" aria-label="Remove selected file"><X size={17} /></button>
+              <button type="button" onClick={() => setSelectedFile(null)} disabled={isUploading} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50" aria-label="Remove selected file"><X size={17} /></button>
             </div>
           </div>
         )}
@@ -156,7 +156,7 @@ function Documents() {
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <span className="truncate text-xs text-slate-400" title={document.document_id}>ID · {document.document_id}</span>
-                  <Link to="/assistant" state={{ documentId: document.document_id }} className="inline-flex items-center gap-2 rounded-lg border border-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"><MessageCircle size={14} />Ask about this lecture</Link>
+                  <Link to="/assistant" state={{ documentId: document.document_id }} className="inline-flex items-center gap-2 rounded-lg border border-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><MessageCircle size={14} />Ask about this lecture</Link>
                 </div>
               </article>
             ))}
