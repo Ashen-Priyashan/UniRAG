@@ -7,34 +7,42 @@ from app.main import app
 client = TestClient(app)
 
 
+@patch("app.api.v1.documents.IngestionService.ingest_document")
 @patch("app.api.v1.documents.DocumentService.extract_text_from_bytes")
-def test_upload_pdf_success(mock_extract):
+def test_upload_pdf_success(mock_extract, mock_ingest):
 
     mock_extract.return_value = {
-    "total_pages": 2,
-    "pages": [
-        {
-            "page_number": 1,
-            "text": "Introduction to Data Structures"
-        },
-        {
-            "page_number": 2,
-            "text": "Types of Data Structures"
+        "total_pages": 2,
+        "pages": [
+            {
+                "page_number": 1,
+                "text": "Introduction to Data Structures"
+            },
+            {
+                "page_number": 2,
+                "text": "Types of Data Structures"
+            }
+        ],
+        "metadata": {
+            "title": "Data Structures",
+            "author": "Test Author",
+            "subject": "Computer Science",
+            "keywords": "DSA, Algorithms",
+            "creator": "Microsoft Word",
+            "producer": "PyMuPDF",
+            "creation_date": None,
+            "modification_date": None,
+            "page_count": 2,
+            "file_size_bytes": 1024
         }
-    ],
-    "metadata": {
-        "title": "Data Structures",
-        "author": "Test Author",
-        "subject": "Computer Science",
-        "keywords": "DSA, Algorithms",
-        "creator": "Microsoft Word",
-        "producer": "PyMuPDF",
-        "creation_date": None,
-        "modification_date": None,
-        "page_count": 2,
-        "file_size_bytes": 1024
     }
-}
+
+    mock_ingest.return_value = {
+        "document_id": "test-document-id",
+        "total_chunks": 2,
+        "total_embeddings": 2,
+        "status": "completed"
+    }
 
     pdf_content = b"%PDF-1.4 sample PDF content"
 
@@ -53,9 +61,16 @@ def test_upload_pdf_success(mock_extract):
 
     data = response.json()
 
+    assert data["document_id"]
     assert data["filename"] == "sample.pdf"
     assert data["total_pages"] == 2
     assert len(data["pages"]) == 2
+    assert data["total_chunks"] == 2
+    assert data["ingestion_status"] == "completed"
+
+    mock_extract.assert_called_once()
+
+    mock_ingest.assert_called_once()
 
 
 def test_upload_invalid_file_type():

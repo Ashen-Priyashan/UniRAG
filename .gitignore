@@ -292,3 +292,6 @@ dist/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ChromaDB Vector Database
+backend/data/chroma_db/
