@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   BookOpen,
@@ -27,6 +27,17 @@ function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const page = pageDetails[pathname] ?? pageDetails["/"];
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
 
   const sidebar = (
     <div className="flex h-full flex-col bg-white">
@@ -105,7 +116,7 @@ function AppLayout() {
             onClick={() => setMobileMenuOpen(false)}
             className="absolute inset-0 bg-slate-950/35"
           />
-          <aside className="absolute inset-y-0 left-0 w-[min(84vw,300px)] shadow-2xl">{sidebar}</aside>
+          <aside role="dialog" aria-modal="true" aria-label="Primary navigation" className="absolute inset-y-0 left-0 w-[min(84vw,300px)] shadow-2xl">{sidebar}</aside>
         </div>
       )}
 
