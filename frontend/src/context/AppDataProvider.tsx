@@ -13,9 +13,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     documents,
     questionsAsked,
     addDocument: (document: UploadedDocument) => {
+      const sessionDocument: SessionDocument = {
+        document_id: document.document_id,
+        filename: document.filename,
+        total_pages: document.total_pages,
+        metadata: document.metadata,
+        total_chunks: document.total_chunks,
+        ingestion_status: document.ingestion_status,
+        uploaded_at: new Date().toISOString(),
+      };
       setDocuments((current) => [
-        { ...document, uploaded_at: new Date().toISOString() },
-        ...current.filter((item) => item.document_id !== document.document_id),
+        sessionDocument,
+        ...current.filter((item) => item.document_id !== sessionDocument.document_id),
       ]);
     },
     recordQuestion: () => setQuestionsAsked((count) => count + 1),

@@ -21,7 +21,13 @@ export interface UploadedDocument {
   ingestion_status: string;
 }
 
-export interface SessionDocument extends UploadedDocument {
+export interface SessionDocument {
+  document_id: string;
+  filename: string;
+  total_pages: number;
+  metadata: DocumentMetadata;
+  total_chunks: number;
+  ingestion_status: string;
   uploaded_at: string;
 }
 
