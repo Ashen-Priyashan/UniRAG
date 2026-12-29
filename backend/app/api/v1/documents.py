@@ -19,7 +19,6 @@ class DocumentResponse(BaseModel):
     document_id: str
     filename: str
     total_pages: int
-    pages: list[dict]
     metadata: dict
     total_chunks: int
     ingestion_status: str
@@ -79,7 +78,6 @@ async def upload_document(file: UploadFile = File(...)):
             document_id=document_id,
             filename=file.filename,
             total_pages=result["total_pages"],
-            pages=result["pages"],
             metadata=result["metadata"],
             total_chunks=ingestion_result["total_chunks"],
             ingestion_status=ingestion_result["status"]
