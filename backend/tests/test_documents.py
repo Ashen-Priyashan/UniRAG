@@ -7,9 +7,9 @@ from app.main import app
 client = TestClient(app)
 
 
-@patch("app.api.v1.documents.IngestionService.ingest_document")
+@patch("app.api.v1.documents.IngestionService")
 @patch("app.api.v1.documents.DocumentService.extract_text_from_bytes")
-def test_upload_pdf_success(mock_extract, mock_ingest):
+def test_upload_pdf_success(mock_extract, mock_ingestion_service):
 
     mock_extract.return_value = {
         "total_pages": 2,
@@ -37,6 +37,7 @@ def test_upload_pdf_success(mock_extract, mock_ingest):
         }
     }
 
+    mock_ingest = mock_ingestion_service.return_value.ingest_document
     mock_ingest.return_value = {
         "document_id": "test-document-id",
         "total_chunks": 2,
@@ -64,13 +65,14 @@ def test_upload_pdf_success(mock_extract, mock_ingest):
     assert data["document_id"]
     assert data["filename"] == "sample.pdf"
     assert data["total_pages"] == 2
-    assert len(data["pages"]) == 2
+    assert "pages" not in data
+    assert data["metadata"]["page_count"] == 2
     assert data["total_chunks"] == 2
     assert data["ingestion_status"] == "completed"
 
     mock_extract.assert_called_once()
-
     mock_ingest.assert_called_once()
+    assert mock_ingest.call_args.kwargs["pages"] == mock_extract.return_value["pages"]
 
 
 def test_upload_invalid_file_type():

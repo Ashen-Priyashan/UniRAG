@@ -15,7 +15,6 @@ export interface UploadedDocument {
   document_id: string;
   filename: string;
   total_pages: number;
-  pages: Array<{ page_number: number; text: string }>;
   metadata: DocumentMetadata;
   total_chunks: number;
   ingestion_status: string;
