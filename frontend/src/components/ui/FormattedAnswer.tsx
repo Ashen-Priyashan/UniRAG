@@ -1,10 +1,58 @@
 import type { ReactNode } from "react";
 
+const mathSymbols: Record<string, string> = {
+  alpha: "α",
+  beta: "β",
+  gamma: "γ",
+  delta: "δ",
+  epsilon: "ε",
+  theta: "θ",
+  lambda: "λ",
+  mu: "μ",
+  pi: "π",
+  sigma: "σ",
+  omega: "ω",
+  Delta: "Δ",
+  infty: "∞",
+  times: "×",
+  cdot: "·",
+  le: "≤",
+  leq: "≤",
+  ge: "≥",
+  geq: "≥",
+  neq: "≠",
+  approx: "≈",
+ rightarrow: "→",
+};
+
+function formatMath(expression: string, keyPrefix: string): ReactNode {
+  const normalized = expression
+    .replace(/\\text\{([^}]*)\}/g, "$1")
+    .replace(/\\([A-Za-z]+)/g, (_, command: string) => mathSymbols[command] ?? command);
+  const tokens = normalized.split(/([_^](?:\{[^}]*\}|[^\s{}]))/g);
+
+  return (
+    <span key={keyPrefix} className="whitespace-nowrap font-serif italic" aria-label={`Math expression: ${expression}`}>
+      {tokens.map((token, index) => {
+        const subscript = token.match(/^_\{?(.*?)\}?$/);
+        if (subscript) return <sub key={`${keyPrefix}-sub-${index}`} className="text-[0.75em]">{subscript[1]}</sub>;
+        const superscript = token.match(/^\^\{?(.*?)\}?$/);
+        if (superscript) return <sup key={`${keyPrefix}-sup-${index}`} className="text-[0.75em]">{superscript[1]}</sup>;
+        return token;
+      })}
+    </span>
+  );
+}
+
 function formatInline(text: string, keyPrefix: string): ReactNode[] {
-  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  const tokens = text.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^\n]+?\\\)|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
 
   return tokens.map((token, index) => {
     const key = `${keyPrefix}-${index}`;
+    if ((token.startsWith("$") && token.endsWith("$")) || (token.startsWith("\\(") && token.endsWith("\\)"))) {
+      const expression = token.startsWith("\\(") ? token.slice(2, -2) : token.replace(/^\$\$?/, "").replace(/\$\$?$/, "");
+      return formatMath(expression, key);
+    }
     if (token.startsWith("**") && token.endsWith("**")) {
       return <strong key={key} className="font-semibold text-slate-950">{token.slice(2, -2)}</strong>;
     }
