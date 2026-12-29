@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   BookOpen,
@@ -25,19 +25,55 @@ const pageDetails: Record<string, { title: string; description: string }> = {
 
 function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileDialogRef = useRef<HTMLElement>(null);
+  const wasMobileMenuOpen = useRef(false);
   const { pathname } = useLocation();
   const page = pageDetails[pathname] ?? pageDetails["/"];
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen) {
+      if (wasMobileMenuOpen.current) {
+        menuTriggerRef.current?.focus();
+        wasMobileMenuOpen.current = false;
+      }
+      return;
+    }
 
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
-    };
-
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    wasMobileMenuOpen.current = true;
+    mobileDialogRef.current?.querySelector<HTMLElement>(
+      "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    )?.focus();
   }, [mobileMenuOpen]);
+
+  const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setMobileMenuOpen(false);
+      return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const focusableElements = mobileDialogRef.current?.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    );
+    if (!focusableElements?.length) {
+      event.preventDefault();
+      mobileDialogRef.current?.focus();
+      return;
+    }
+
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+    if (event.shiftKey && document.activeElement === firstElement) {
+      event.preventDefault();
+      lastElement.focus();
+    } else if (!event.shiftKey && document.activeElement === lastElement) {
+      event.preventDefault();
+      firstElement.focus();
+    }
+  };
 
   const sidebar = (
     <div className="flex h-full flex-col bg-white">
@@ -108,27 +144,37 @@ function AppLayout() {
         {sidebar}
       </aside>
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+      <div className={`fixed inset-0 z-50 md:hidden ${mobileMenuOpen ? "" : "hidden"}`}>
           <button
             type="button"
             aria-label="Close navigation menu"
             onClick={() => setMobileMenuOpen(false)}
             className="absolute inset-0 bg-slate-950/35"
           />
-          <aside role="dialog" aria-modal="true" aria-label="Primary navigation" className="absolute inset-y-0 left-0 w-[min(84vw,300px)] shadow-2xl">{sidebar}</aside>
-        </div>
-      )}
+          <aside
+            id="mobile-navigation-dialog"
+            ref={mobileDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Primary navigation"
+            tabIndex={-1}
+            onKeyDown={handleDialogKeyDown}
+            className="absolute inset-y-0 left-0 w-[min(84vw,300px)] shadow-2xl"
+          >{sidebar}</aside>
+      </div>
 
-      <div className="min-h-screen md:pl-[252px]">
+      <div className="min-h-screen md:pl-[252px]" inert={mobileMenuOpen}>
         <header className="sticky top-0 z-20 flex min-h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-9">
           <div className="flex min-w-0 items-center gap-3">
             <button
+              ref={menuTriggerRef}
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 md:hidden"
-              aria-label="Open navigation menu"
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 md:hidden"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation-dialog"
+              aria-haspopup="dialog"
             >
               <Menu size={19} />
             </button>
