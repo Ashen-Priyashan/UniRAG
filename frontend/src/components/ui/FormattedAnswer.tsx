@@ -44,7 +44,7 @@ function formatMath(expression: string, keyPrefix: string): ReactNode {
   );
 }
 
-function formatInline(text: string, keyPrefix: string): ReactNode[] {
+function formatInline(text: string, keyPrefix: string, variant: "user" | "assistant"): ReactNode[] {
   const tokens = text.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^\n]+?\\\)|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
 
   return tokens.map((token, index) => {
@@ -54,13 +54,14 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
       return formatMath(expression, key);
     }
     if (token.startsWith("**") && token.endsWith("**")) {
-      return <strong key={key} className="font-semibold text-slate-950">{token.slice(2, -2)}</strong>;
+      return <strong key={key} className="font-semibold">{token.slice(2, -2)}</strong>;
     }
     if (token.startsWith("*") && token.endsWith("*")) {
       return <em key={key}>{token.slice(1, -1)}</em>;
     }
     if (token.startsWith("`") && token.endsWith("`")) {
-      return <code key={key} className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[0.9em]">{token.slice(1, -1)}</code>;
+      const codeColor = variant === "user" ? "bg-blue-700/70 text-white" : "bg-slate-200/70 text-slate-800";
+      return <code key={key} className={`rounded px-1 py-0.5 font-mono text-[0.9em] ${codeColor}`}>{token.slice(1, -1)}</code>;
     }
     return token;
   });
@@ -70,7 +71,15 @@ function isBlockStart(line: string) {
   return /^(#{1,6}\s+|[-*]\s+|\d+\.\s+|---+$|\*\*\*+$)/.test(line);
 }
 
-export default function FormattedAnswer({ text }: { text: string }) {
+type FormattedAnswerProps = {
+  text: string;
+  variant?: "user" | "assistant";
+};
+
+export default function FormattedAnswer({ text, variant = "assistant" }: FormattedAnswerProps) {
+  const isUserMessage = variant === "user";
+  const textColor = isUserMessage ? "text-white" : "text-slate-700";
+  const headingColor = isUserMessage ? "text-white" : "text-slate-950";
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let index = 0;
@@ -86,15 +95,15 @@ export default function FormattedAnswer({ text }: { text: string }) {
     if (heading) {
       const level = heading[1].length;
       const className = level <= 2
-        ? "mt-1 text-base font-semibold tracking-tight text-slate-950"
-        : "mt-1 text-sm font-semibold text-slate-900";
-      blocks.push(<h3 key={`heading-${index}`} className={className}>{formatInline(heading[2], `heading-${index}`)}</h3>);
+        ? `mt-1 text-base font-semibold tracking-tight ${headingColor}`
+        : `mt-1 text-sm font-semibold ${headingColor}`;
+      blocks.push(<h3 key={`heading-${index}`} className={className}>{formatInline(heading[2], `heading-${index}`, variant)}</h3>);
       index += 1;
       continue;
     }
 
     if (/^(---+|\*\*\*+)$/.test(line)) {
-      blocks.push(<hr key={`rule-${index}`} className="my-3 border-slate-200" />);
+      blocks.push(<hr key={`rule-${index}`} className={`my-3 ${isUserMessage ? "border-white/30" : "border-slate-200"}`} />);
       index += 1;
       continue;
     }
@@ -113,8 +122,8 @@ export default function FormattedAnswer({ text }: { text: string }) {
       }
       const ListTag = isOrdered ? "ol" : "ul";
       blocks.push(
-        <ListTag key={`list-${items[0].key}`} className={`my-2 space-y-1 pl-5 text-sm leading-6 ${isOrdered ? "list-decimal" : "list-disc"}`}>
-          {items.map((item) => <li key={item.key}>{formatInline(item.line, `item-${item.key}`)}</li>)}
+        <ListTag key={`list-${items[0].key}`} className={`my-2 space-y-1 pl-5 text-sm leading-6 ${textColor} ${isOrdered ? "list-decimal" : "list-disc"}`}>
+          {items.map((item) => <li key={item.key}>{formatInline(item.line, `item-${item.key}`, variant)}</li>)}
         </ListTag>,
       );
       continue;
@@ -126,8 +135,12 @@ export default function FormattedAnswer({ text }: { text: string }) {
       paragraphLines.push(lines[index].trim());
       index += 1;
     }
-    blocks.push(<p key={`paragraph-${paragraphStart}`} className="text-sm leading-6 text-slate-700">{formatInline(paragraphLines.join(" "), `paragraph-${paragraphStart}`)}</p>);
+    blocks.push(<p key={`paragraph-${paragraphStart}`} className={`text-sm leading-6 ${textColor}`}>{formatInline(paragraphLines.join(" "), `paragraph-${paragraphStart}`, variant)}</p>);
   }
 
-  return <div className="space-y-3">{blocks}</div>;
+  return (
+    <div className="space-y-3">
+      {blocks}
+    </div>
+  );
 }

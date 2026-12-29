@@ -146,7 +146,7 @@ function Assistant() {
                 <article key={message.id} className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                   {message.role === "assistant" && <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700"><Sparkles size={16} /></div>}
                   <div className={`max-w-[88%] min-w-0 rounded-2xl px-4 py-3 sm:max-w-[80%] ${message.role === "user" ? "rounded-br-md bg-blue-600 text-white" : "rounded-bl-md border border-slate-200 bg-slate-50 text-slate-800"}`}>
-                    <FormattedAnswer text={message.content} />
+                    <FormattedAnswer text={message.content} variant={message.role} />
                     {message.sources && message.sources.length > 0 && (
                       <div className="mt-4 border-t border-slate-200/80 pt-3">
                         <details className="group rounded-lg border border-slate-200 bg-white">
