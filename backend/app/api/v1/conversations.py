@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
+from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_db
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.document_repository import DocumentRepository
@@ -101,40 +102,55 @@ def parse_uuid(value: str, label: str) -> UUID:
 def create_conversation(
     request: ConversationCreateRequest,
     db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     document_id = None
     if request.document_id:
         document_id = parse_uuid(request.document_id, "document ID")
-        if DocumentRepository(db).get_document_by_id(document_id) is None:
+        if DocumentRepository(db).get_document_by_id(document_id, current_user.id) is None:
             raise HTTPException(status_code=404, detail="Document not found.")
 
     repository = ConversationRepository(db)
-    conversation = repository.create_conversation(request.title, document_id)
+    conversation = repository.create_conversation(
+        request.title,
+        user_id=current_user.id,
+        document_id=document_id,
+    )
     db.commit()
-    db.refresh(conversation)
     return conversation_response(conversation)
 
 
 @router.get("", response_model=list[ConversationResponse])
-def get_all_conversations(db: Session = Depends(get_db)):
-    conversations = ConversationRepository(db).get_all_conversations()
+def get_all_conversations(
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    conversations = ConversationRepository(db).get_all_conversations(current_user.id)
     return [conversation_response(item) for item in conversations]
 
 
 @router.get("/{conversation_id}", response_model=ConversationResponse)
-def get_conversation(conversation_id: str, db: Session = Depends(get_db)):
+def get_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
     parsed_id = parse_uuid(conversation_id, "conversation ID")
-    conversation = ConversationRepository(db).get_conversation_by_id(parsed_id)
+    conversation = ConversationRepository(db).get_conversation_by_id(parsed_id, current_user.id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return conversation_response(conversation)
 
 
 @router.delete("/{conversation_id}")
-def delete_conversation(conversation_id: str, db: Session = Depends(get_db)):
+def delete_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
     parsed_id = parse_uuid(conversation_id, "conversation ID")
     repository = ConversationRepository(db)
-    conversation = repository.get_conversation_by_id(parsed_id)
+    conversation = repository.get_conversation_by_id(parsed_id, current_user.id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
@@ -144,10 +160,14 @@ def delete_conversation(conversation_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{conversation_id}/messages", response_model=list[MessageResponse])
-def get_conversation_messages(conversation_id: str, db: Session = Depends(get_db)):
+def get_conversation_messages(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
     parsed_id = parse_uuid(conversation_id, "conversation ID")
     conversations = ConversationRepository(db)
-    if conversations.get_conversation_by_id(parsed_id) is None:
+    if conversations.get_conversation_by_id(parsed_id, current_user.id) is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
     messages = MessageRepository(db).get_messages_by_conversation(parsed_id)
@@ -162,10 +182,11 @@ def send_conversation_message(
     conversation_id: str,
     request: MessageCreateRequest,
     db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     parsed_id = parse_uuid(conversation_id, "conversation ID")
     conversation_repository = ConversationRepository(db)
-    conversation = conversation_repository.get_conversation_by_id(parsed_id)
+    conversation = conversation_repository.get_conversation_by_id(parsed_id, current_user.id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
@@ -191,6 +212,11 @@ def send_conversation_message(
         result = RAGService().answer_question(
             question=request.content,
             document_id=str(conversation.document_id) if conversation.document_id else None,
+            allowed_document_ids=(
+                None
+                if conversation.document_id
+                else [str(item.id) for item in DocumentRepository(db).get_all_documents(current_user.id)]
+            ),
         )
     except (ValueError, RuntimeError) as error:
         raise HTTPException(

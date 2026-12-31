@@ -14,6 +14,8 @@ from app.models.conversation import Conversation
 from app.models.document import Document
 from app.models.message import Message
 
+TEST_USER_ID = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+
 
 @pytest.fixture
 def client_and_session():
@@ -40,6 +42,7 @@ def client_and_session():
 def add_document(session_factory) -> Document:
     document = Document(
         id=uuid4(),
+        user_id=TEST_USER_ID,
         filename="lecture.pdf",
         title="Lecture",
         total_pages=3,
@@ -80,6 +83,29 @@ def test_create_conversation_with_existing_document(client_and_session):
     assert conversation["document_id"] == str(document.id)
 
 
+def test_user_cannot_associate_another_users_document(client_and_session):
+    client, session_factory = client_and_session
+    document = Document(
+        id=uuid4(),
+        user_id=uuid4(),
+        filename="private.pdf",
+        title="Private lecture",
+        total_pages=1,
+        total_chunks=1,
+        ingestion_status="completed",
+    )
+    with session_factory() as session:
+        session.add(document)
+        session.commit()
+
+    response = client.post(
+        "/api/v1/conversations",
+        json={"title": "Should not see this", "document_id": str(document.id)},
+    )
+
+    assert response.status_code == 404
+
+
 @pytest.mark.parametrize(
     ("document_id", "expected_status"),
     [("not-a-uuid", 400), (str(uuid4()), 404)],
@@ -113,6 +139,24 @@ def test_list_and_get_conversations(client_and_session):
     }
     assert detail.status_code == 200
     assert detail.json()["conversation_id"] == first["conversation_id"]
+
+
+def test_user_cannot_retrieve_or_delete_another_users_conversation(client_and_session):
+    client, session_factory = client_and_session
+    conversation = Conversation(
+        id=uuid4(),
+        user_id=uuid4(),
+        title="Private conversation",
+    )
+    with session_factory() as session:
+        session.add(conversation)
+        session.commit()
+
+    detail = client.get(f"/api/v1/conversations/{conversation.id}")
+    deletion = client.delete(f"/api/v1/conversations/{conversation.id}")
+
+    assert detail.status_code == 404
+    assert deletion.status_code == 404
 
 
 @pytest.mark.parametrize("conversation_id, expected_status", [("bad-id", 400), (str(uuid4()), 404)])
@@ -199,6 +243,7 @@ def test_send_message_persists_exchange_and_uses_conversation_document(client_an
     rag_service.return_value.answer_question.assert_called_once_with(
         question="Explain this topic.",
         document_id=str(document.id),
+        allowed_document_ids=None,
     )
 
     with session_factory() as session:
@@ -225,6 +270,7 @@ def test_send_message_without_document_uses_global_rag_scope(client_and_session)
     rag_service.return_value.answer_question.assert_called_once_with(
         question="Question",
         document_id=None,
+        allowed_document_ids=[],
     )
 
 

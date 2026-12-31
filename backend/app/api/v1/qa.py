@@ -1,6 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from uuid import UUID
 
+from app.core.auth import AuthenticatedUser, get_current_user
+from app.core.database import get_db
+from app.repositories.document_repository import DocumentRepository
 from app.services.rag_service import RAGService
 
 
@@ -41,7 +46,23 @@ class QuestionResponse(BaseModel):
 
 
 @router.post("/ask", response_model=QuestionResponse)
-async def ask_question(request: QuestionRequest):
+async def ask_question(
+    request: QuestionRequest,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+
+    repository = DocumentRepository(db)
+    owned_documents = repository.get_all_documents(current_user.id)
+    allowed_document_ids = [str(document.id) for document in owned_documents]
+
+    if request.document_id:
+        try:
+            requested_document_id = UUID(request.document_id)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail="Invalid document ID format.") from error
+        if repository.get_document_by_id(requested_document_id, current_user.id) is None:
+            raise HTTPException(status_code=404, detail="Document not found.")
 
     try:
         rag_service = RAGService()
@@ -49,7 +70,8 @@ async def ask_question(request: QuestionRequest):
         result = rag_service.answer_question(
             question=request.question,
             document_id=request.document_id,
-            n_results=request.n_results
+            n_results=request.n_results,
+            allowed_document_ids=allowed_document_ids,
         )
 
         return QuestionResponse(
