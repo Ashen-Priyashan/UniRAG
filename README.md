@@ -24,7 +24,9 @@ UniRAG also supports persistent document management and conversation history usi
 - Preserve page numbers and document metadata.
 - Generate vector embeddings using Sentence Transformers.
 - Store document chunks and embeddings in ChromaDB.
-- Persist document information in Supabase PostgreSQL.
+- Persist document information and ownership in Supabase PostgreSQL.
+- Store original PDFs in a private Supabase Storage bucket using resumable TUS uploads.
+- Provide short-lived, owner-checked PDF download links.
 - Track document ingestion status.
 - Retrieve all uploaded documents.
 - Retrieve individual documents using their IDs.
@@ -101,7 +103,7 @@ UniRAG follows a modular architecture that separates document processing, vector
 | Supabase PostgreSQL | Stores document metadata, conversations, and messages. |
 | ChromaDB | Stores document chunks and vector embeddings for semantic retrieval. |
 | Local filesystem | Stores the persistent ChromaDB data directory. |
-| Supabase Storage | Planned for original PDF storage; not yet integrated. |
+| Supabase Storage | Stores original PDFs in a private `lecture-documents` bucket. |
 
 ---
 
@@ -124,7 +126,7 @@ UniRAG follows a modular architecture that separates document processing, vector
 | ChromaDB | Vector database |
 | Google Gemini API | AI response generation |
 | Pytest | Backend testing |
-| HTTPX | API testing |
+| HTTPX | API requests, Supabase Auth verification, and testing |
 
 ### Frontend
 
@@ -140,6 +142,7 @@ UniRAG follows a modular architecture that separates document processing, vector
 
 ### Database and Cloud Services
 
+- Supabase Auth and Storage
 - Supabase PostgreSQL
 - ChromaDB
 - Google Gemini API
@@ -170,6 +173,7 @@ UniRAG/
 │   │   │       └── qa.py
 │   │   │
 │   │   ├── core/
+│   │   │   ├── auth.py
 │   │   │   ├── config.py
 │   │   │   └── database.py
 │   │   │
@@ -191,6 +195,7 @@ UniRAG/
 │   │   │   ├── llm_service.py
 │   │   │   ├── rag_service.py
 │   │   │   ├── retrieval_service.py
+│   │   │   ├── storage_service.py
 │   │   │   └── vector_store_service.py
 │   │   │
 │   │   └── main.py
@@ -252,7 +257,8 @@ When a student uploads a lecture PDF:
 5. The text is divided into smaller chunks.
 6. Sentence Transformers generates embeddings for each chunk.
 7. ChromaDB stores the chunks and their embeddings.
-8. Supabase PostgreSQL stores the document metadata and ingestion status.
+8. Supabase Storage stores the original PDF in a private user-scoped path.
+9. Supabase PostgreSQL stores the document metadata, ownership, storage path, and ingestion status.
 
 ### 2. Question Answering
 
@@ -311,7 +317,8 @@ Once the backend is running, interactive API documentation is available at:
 | POST | `/api/v1/documents/upload` | Upload and process a PDF |
 | GET | `/api/v1/documents` | Retrieve all uploaded documents |
 | GET | `/api/v1/documents/{document_id}` | Retrieve a specific document |
-| DELETE | `/api/v1/documents/{document_id}` | Delete a document and its associated vectors |
+| GET | `/api/v1/documents/{document_id}/download-url` | Create a short-lived link for the owned original PDF |
+| DELETE | `/api/v1/documents/{document_id}` | Delete a document, its stored PDF, and associated vectors |
 
 ### Conversation Endpoints
 
@@ -385,9 +392,15 @@ DEBUG=False
 GEMINI_API_KEY=your_gemini_api_key
 
 DATABASE_URL=postgresql+psycopg://postgres.PROJECT_REF:YOUR_PASSWORD@YOUR_POOLER_HOST:5432/postgres
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+SUPABASE_SECRET_KEY=your-server-only-supabase-secret-key
+SUPABASE_STORAGE_URL=
 ```
 
-Replace the placeholders with your actual Gemini API key and Supabase PostgreSQL connection details.
+Replace the placeholders with your actual Gemini API key, Supabase URL, publishable key, server-only secret key, and PostgreSQL connection details. Leave `SUPABASE_STORAGE_URL` blank for hosted Supabase; the backend derives its direct Storage hostname. Set it only for a custom or local Supabase endpoint.
+
+The Alembic migration creates the private `lecture-documents` bucket with a 10 MB PDF limit and folder-based Storage policies. The backend uses the secret key only after checking the signed-in user's document ownership. Never put that secret key in the frontend environment or commit it. In Supabase Auth settings, enable email/password sign-in and add the frontend origin (for local development, `http://localhost:5173`) to the allowed redirect URLs so confirmation links can return to UniRAG.
 
 **Important:**
 
@@ -449,6 +462,8 @@ Copy the contents of `.env.example`:
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 ```
 
 Start the frontend development server:
@@ -598,7 +613,10 @@ UniRAG has progressed beyond the initial RAG implementation and now includes per
 - SQLAlchemy database models.
 - Alembic database migrations.
 - Persistent document metadata.
-- Document upload, listing, retrieval, and deletion APIs.
+- Document upload, listing, retrieval, original-PDF download links, and deletion APIs.
+- Private Supabase Storage for original PDFs.
+- Supabase Auth sign-in and registration.
+- User-owned documents and conversations with database RLS policies.
 - Conversation creation and retrieval.
 - Persistent user and assistant messages.
 - Conversation history retrieval.
@@ -607,15 +625,10 @@ UniRAG has progressed beyond the initial RAG implementation and now includes per
 
 ### Planned Improvements
 
-- Connect the Documents frontend page to persistent document listing and deletion APIs.
-- Supabase Storage integration for original PDF files.
-- User authentication and account management.
-- User-specific document and conversation ownership.
-- Row Level Security (RLS) policies.
-- Improved hybrid retrieval and reranking.
-- More advanced study tools such as summaries, MCQs, flashcards, and quizzes.
-- Improved error recovery and consistency between PostgreSQL and ChromaDB.
-- Expanded automated frontend and backend testing.
+- Improve recovery and observability for operations spanning PostgreSQL, Supabase Storage, and ChromaDB.
+- Add hybrid retrieval and reranking.
+- Add study tools such as summaries, MCQs, flashcards, and quizzes.
+- Add automated frontend component tests when a small, suitable test setup is introduced.
 
 ---
 
@@ -623,9 +636,12 @@ UniRAG has progressed beyond the initial RAG implementation and now includes per
 
 - API keys and database credentials must be stored in environment variables.
 - Environment files must not be committed to version control.
-- Authentication and user-specific data ownership are not yet implemented.
-- Database access currently uses the backend's configured PostgreSQL credentials.
-- Row Level Security and production user isolation must be implemented before handling multiple users in production.
+- Supabase Auth verifies user access tokens before protected API operations.
+- Every document and conversation query is scoped to the authenticated owner in the backend.
+- PostgreSQL RLS policies provide an additional database access boundary.
+- Original PDFs are kept in a private Storage bucket and exposed through short-lived signed URLs after an ownership check.
+- The Supabase secret key is backend-only and bypasses RLS; the API must continue checking ownership before every privileged Storage operation.
+- Existing records without an owner remain inaccessible to signed-in users until an administrator assigns them.
 
 
 
