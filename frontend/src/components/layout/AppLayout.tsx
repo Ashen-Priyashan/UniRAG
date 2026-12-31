@@ -5,11 +5,12 @@ import {
   FileText,
   GraduationCap,
   LayoutDashboard,
+  LogOut,
   Menu,
   MessageSquare,
-  Settings,
   X,
 } from "lucide-react";
+import { useAuth } from "../../hooks/useAuth";
 
 const navigationItems = [
   { name: "Overview", path: "/", icon: LayoutDashboard },
@@ -19,7 +20,7 @@ const navigationItems = [
 
 const pageDetails: Record<string, { title: string; description: string }> = {
   "/": { title: "Your learning workspace", description: "A calmer place to make progress with your course material." },
-  "/documents": { title: "Your documents", description: "Manage the lecture material you have added this session." },
+  "/documents": { title: "Your documents", description: "Manage the lecture material saved in your library." },
   "/assistant": { title: "AI study assistant", description: "Ask grounded questions about your lecture material." },
 };
 
@@ -28,8 +29,19 @@ function AppLayout() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileDialogRef = useRef<HTMLElement>(null);
   const wasMobileMenuOpen = useRef(false);
+  const [signOutError, setSignOutError] = useState("");
+  const { user, signOut } = useAuth();
   const { pathname } = useLocation();
   const page = pageDetails[pathname] ?? pageDetails["/"];
+
+  const handleSignOut = async () => {
+    setSignOutError("");
+    try {
+      await signOut();
+    } catch {
+      setSignOutError("Could not sign out. Please try again.");
+    }
+  };
 
   useEffect(() => {
     if (!mobileMenuOpen) {
@@ -127,12 +139,14 @@ function AppLayout() {
 
       <div className="border-t border-slate-100 p-3">
         <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">U</div>
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold uppercase text-blue-700">{user?.email?.[0] ?? "U"}</div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-800">Student</p>
+            <p className="truncate text-sm font-semibold text-slate-800">{user?.email ?? "Student"}</p>
             <p className="truncate text-xs text-slate-500">Personal workspace</p>
           </div>
-          <Settings className="ml-auto shrink-0 text-slate-400" size={17} aria-hidden="true" />
+          <button type="button" onClick={() => void handleSignOut()} className="ml-auto shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-white hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Sign out" title="Sign out">
+            <LogOut size={17} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>
@@ -183,8 +197,10 @@ function AppLayout() {
               <p className="hidden truncate text-xs text-slate-500 sm:block">{page.description}</p>
             </div>
           </div>
-          <div className="ml-3 flex size-9 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-blue-50 text-sm font-semibold text-blue-700">U</div>
+          <div className="ml-3 flex size-9 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-blue-50 text-sm font-semibold uppercase text-blue-700" aria-label={user?.email ?? "Student profile"}>{user?.email?.[0] ?? "U"}</div>
         </header>
+
+        {signOutError && <p role="alert" className="mx-auto mt-3 max-w-[1440px] px-4 text-sm text-red-700 sm:px-6 lg:px-9">{signOutError}</p>}
 
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-9">
           <Outlet />
