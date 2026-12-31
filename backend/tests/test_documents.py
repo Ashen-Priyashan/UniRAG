@@ -1,7 +1,19 @@
+import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+from app.core.database import get_db
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def override_database_dependency():
+    def override_get_db():
+        yield MagicMock()
+
+    app.dependency_overrides[get_db] = override_get_db
+    yield
+    app.dependency_overrides.pop(get_db, None)
 
 
 client = TestClient(app)
@@ -10,18 +22,17 @@ client = TestClient(app)
 @patch("app.api.v1.documents.IngestionService")
 @patch("app.api.v1.documents.DocumentService.extract_text_from_bytes")
 def test_upload_pdf_success(mock_extract, mock_ingestion_service):
-
     mock_extract.return_value = {
         "total_pages": 2,
         "pages": [
             {
                 "page_number": 1,
-                "text": "Introduction to Data Structures"
+                "text": "Introduction to Data Structures",
             },
             {
                 "page_number": 2,
-                "text": "Types of Data Structures"
-            }
+                "text": "Types of Data Structures",
+            },
         ],
         "metadata": {
             "title": "Data Structures",
@@ -33,8 +44,8 @@ def test_upload_pdf_success(mock_extract, mock_ingestion_service):
             "creation_date": None,
             "modification_date": None,
             "page_count": 2,
-            "file_size_bytes": 1024
-        }
+            "file_size_bytes": 1024,
+        },
     }
 
     mock_ingest = mock_ingestion_service.return_value.ingest_document
@@ -42,26 +53,23 @@ def test_upload_pdf_success(mock_extract, mock_ingestion_service):
         "document_id": "test-document-id",
         "total_chunks": 2,
         "total_embeddings": 2,
-        "status": "completed"
+        "status": "completed",
     }
-
-    pdf_content = b"%PDF-1.4 sample PDF content"
 
     response = client.post(
         "/api/v1/documents/upload",
         files={
             "file": (
                 "sample.pdf",
-                pdf_content,
-                "application/pdf"
+                b"%PDF-1.4 sample PDF content",
+                "application/pdf",
             )
-        }
+        },
     )
 
     assert response.status_code == 200
 
     data = response.json()
-
     assert data["document_id"]
     assert data["filename"] == "sample.pdf"
     assert data["total_pages"] == 2
@@ -76,39 +84,36 @@ def test_upload_pdf_success(mock_extract, mock_ingestion_service):
 
 
 def test_upload_invalid_file_type():
-
     response = client.post(
         "/api/v1/documents/upload",
         files={
             "file": (
                 "sample.txt",
                 b"This is a text file",
-                "text/plain"
+                "text/plain",
             )
-        }
+        },
     )
 
     assert response.status_code == 415
 
 
 def test_upload_empty_file():
-
     response = client.post(
         "/api/v1/documents/upload",
         files={
             "file": (
                 "empty.pdf",
                 b"",
-                "application/pdf"
+                "application/pdf",
             )
-        }
+        },
     )
 
     assert response.status_code == 400
 
 
 def test_upload_large_file():
-
     large_content = b"A" * (10 * 1024 * 1024 + 1)
 
     response = client.post(
@@ -117,25 +122,24 @@ def test_upload_large_file():
             "file": (
                 "large.pdf",
                 large_content,
-                "application/pdf"
+                "application/pdf",
             )
-        }
+        },
     )
 
     assert response.status_code == 413
 
 
 def test_upload_invalid_pdf():
-
     response = client.post(
         "/api/v1/documents/upload",
         files={
             "file": (
                 "invalid.pdf",
                 b"This is not a valid PDF",
-                "application/pdf"
+                "application/pdf",
             )
-        }
+        },
     )
 
     assert response.status_code == 400
