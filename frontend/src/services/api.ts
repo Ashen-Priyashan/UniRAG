@@ -1,6 +1,14 @@
 import axios from "axios";
 
-import type { QuestionRequest, QuestionResponse, UploadedDocument } from "../types/document";
+import type {
+  Conversation,
+  ConversationMessage,
+  CreateConversationRequest,
+  QuestionRequest,
+  QuestionResponse,
+  SendConversationMessageResponse,
+  UploadedDocument,
+} from "../types/document";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1",
@@ -26,6 +34,41 @@ export async function uploadDocument(
 export async function askQuestion(request: QuestionRequest): Promise<QuestionResponse> {
   const response = await api.post<QuestionResponse>("/qa/ask", request);
   return response.data;
+}
+
+export async function createConversation(request: CreateConversationRequest = {}): Promise<Conversation> {
+  const response = await api.post<Conversation>("/conversations", request);
+  return response.data;
+}
+
+export async function getConversations(): Promise<Conversation[]> {
+  const response = await api.get<Conversation[]>("/conversations");
+  return response.data;
+}
+
+export async function getConversation(conversationId: string): Promise<Conversation> {
+  const response = await api.get<Conversation>(`/conversations/${conversationId}`);
+  return response.data;
+}
+
+export async function getConversationMessages(conversationId: string): Promise<ConversationMessage[]> {
+  const response = await api.get<ConversationMessage[]>(`/conversations/${conversationId}/messages`);
+  return response.data;
+}
+
+export async function sendConversationMessage(
+  conversationId: string,
+  content: string,
+): Promise<SendConversationMessageResponse> {
+  const response = await api.post<SendConversationMessageResponse>(
+    `/conversations/${conversationId}/messages`,
+    { content },
+  );
+  return response.data;
+}
+
+export async function deleteConversation(conversationId: string): Promise<void> {
+  await api.delete(`/conversations/${conversationId}`);
 }
 
 export function getApiErrorMessage(error: unknown, fallback: string): string {
