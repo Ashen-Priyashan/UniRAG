@@ -19,9 +19,10 @@ def override_database_dependency():
 client = TestClient(app)
 
 
+@patch("app.api.v1.documents.StorageService.upload_document", return_value="test-user/test-document.pdf")
 @patch("app.api.v1.documents.IngestionService")
 @patch("app.api.v1.documents.DocumentService.extract_text_from_bytes")
-def test_upload_pdf_success(mock_extract, mock_ingestion_service):
+def test_upload_pdf_success(mock_extract, mock_ingestion_service, mock_storage_upload):
     mock_extract.return_value = {
         "total_pages": 2,
         "pages": [
@@ -81,6 +82,8 @@ def test_upload_pdf_success(mock_extract, mock_ingestion_service):
     mock_extract.assert_called_once()
     mock_ingest.assert_called_once()
     assert mock_ingest.call_args.kwargs["pages"] == mock_extract.return_value["pages"]
+    mock_storage_upload.assert_called_once()
+    assert mock_storage_upload.call_args.kwargs["content"] == b"%PDF-1.4 sample PDF content"
 
 
 def test_upload_invalid_file_type():
