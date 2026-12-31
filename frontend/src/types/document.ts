@@ -20,14 +20,32 @@ export interface UploadedDocument {
   ingestion_status: string;
 }
 
-export interface SessionDocument {
+export interface DocumentListItem {
   document_id: string;
   filename: string;
+  title: string | null;
   total_pages: number;
-  metadata: DocumentMetadata;
   total_chunks: number;
   ingestion_status: string;
-  uploaded_at: string;
+  created_at: string;
+  file_size_bytes: number | null;
+  has_file: boolean;
+}
+
+export interface DocumentListResponse {
+  document_id: string;
+  filename: string;
+  title: string | null;
+  total_pages: number;
+  total_chunks: number;
+  ingestion_status: string;
+  created_at: string;
+  has_file: boolean;
+}
+
+export interface DocumentDownloadUrl {
+  url: string;
+  expires_at: string;
 }
 
 export interface QuestionRequest {
