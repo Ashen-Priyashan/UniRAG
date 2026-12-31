@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     # Database configuration
     DATABASE_URL: str = ""
 
+    # Supabase Auth configuration
+    SUPABASE_URL: str = ""
+    SUPABASE_PUBLISHABLE_KEY: str = ""
+    SUPABASE_SECRET_KEY: str = ""
+    SUPABASE_STORAGE_URL: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
