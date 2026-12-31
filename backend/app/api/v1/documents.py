@@ -1,15 +1,21 @@
 from uuid import uuid4, UUID
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+import logging
 
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
+from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_db
 from app.repositories.document_repository import DocumentRepository
 from app.services.document_service import DocumentService
 from app.services.ingestion_service import IngestionService
 from app.services.vector_store_service import VectorStoreService
+from app.services.storage_service import StorageService, StorageServiceError
+
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(
@@ -37,12 +43,19 @@ class DocumentListResponse(BaseModel):
     total_chunks: int
     ingestion_status: str
     created_at: datetime
+    has_file: bool
+
+
+class DocumentDownloadResponse(BaseModel):
+    url: str
+    expires_at: datetime
 
 
 @router.post("/upload", response_model=DocumentResponse)
 async def upload_document(
     file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
 
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -85,20 +98,44 @@ async def upload_document(
                 detail="Unable to read the uploaded PDF. Please upload a valid PDF."
             ) from error
 
-        # Step 2: Generate a unique document ID
+        # Step 2: Store the original PDF in the private Supabase bucket.
         document_id = uuid4()
+        storage_service = StorageService()
+        try:
+            file_path = storage_service.upload_document(
+                content=file_content,
+                user_id=current_user.id,
+                document_id=document_id,
+                filename=file.filename,
+            )
+        except StorageServiceError as error:
+            raise HTTPException(
+                status_code=503,
+                detail="Document storage is unavailable. Please try again.",
+            ) from error
 
-        # Step 3: Save document information in PostgreSQL
+        # Step 3: Save document information in PostgreSQL.
         repository = DocumentRepository(db)
+        try:
+            repository.create_document(
+                document_id=document_id,
+                user_id=current_user.id,
+                filename=file.filename,
+                title=result["metadata"].get("title"),
+                total_pages=result["total_pages"],
+                file_path=file_path,
+            )
+        except Exception as error:
+            try:
+                storage_service.delete_document(file_path)
+            except StorageServiceError:
+                logger.exception("Could not remove an uploaded PDF after its database insert failed")
+            raise HTTPException(
+                status_code=500,
+                detail="Unable to save the uploaded document.",
+            ) from error
 
-        repository.create_document(
-            document_id=document_id,
-            filename=file.filename,
-            title=result["metadata"].get("title"),
-            total_pages=result["total_pages"]
-        )
-
-        # Step 4: Process and store the document in ChromaDB
+        # Step 4: Process and store the document in ChromaDB.
         try:
             ingestion_service = IngestionService()
 
@@ -157,12 +194,13 @@ async def upload_document(
 # Retrieve all uploaded documents
 @router.get("", response_model=list[DocumentListResponse])
 def get_all_documents(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
 
     repository = DocumentRepository(db)
 
-    documents = repository.get_all_documents()
+    documents = repository.get_all_documents(current_user.id)
 
     return [
         DocumentListResponse(
@@ -172,7 +210,8 @@ def get_all_documents(
             total_pages=document.total_pages,
             total_chunks=document.total_chunks,
             ingestion_status=document.ingestion_status,
-            created_at=document.created_at
+            created_at=document.created_at,
+            has_file=document.file_path is not None
         )
         for document in documents
     ]
@@ -182,7 +221,8 @@ def get_all_documents(
 @router.get("/{document_id}", response_model=DocumentListResponse)
 def get_document_by_id(
     document_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
 
     try:
@@ -195,7 +235,7 @@ def get_document_by_id(
 
     repository = DocumentRepository(db)
 
-    document = repository.get_document_by_id(document_uuid)
+    document = repository.get_document_by_id(document_uuid, current_user.id)
 
     if document is None:
         raise HTTPException(
@@ -210,7 +250,40 @@ def get_document_by_id(
         total_pages=document.total_pages,
         total_chunks=document.total_chunks,
         ingestion_status=document.ingestion_status,
-        created_at=document.created_at
+        created_at=document.created_at,
+        has_file=document.file_path is not None
+    )
+
+
+@router.get("/{document_id}/download-url", response_model=DocumentDownloadResponse)
+def get_document_download_url(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    try:
+        document_uuid = UUID(document_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Invalid document ID format.") from error
+
+    document = DocumentRepository(db).get_document_by_id(document_uuid, current_user.id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if not document.file_path:
+        raise HTTPException(status_code=404, detail="The original PDF is not available.")
+
+    expires_in = 300
+    try:
+        url = StorageService().create_signed_url(document.file_path, expires_in=expires_in)
+    except StorageServiceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Document storage is unavailable. Please try again.",
+        ) from error
+
+    return DocumentDownloadResponse(
+        url=url,
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=expires_in),
     )
 
 
@@ -218,7 +291,8 @@ def get_document_by_id(
 @router.delete("/{document_id}")
 def delete_document(
     document_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
 
     # Step 1: Validate document UUID
@@ -233,7 +307,7 @@ def delete_document(
     repository = DocumentRepository(db)
 
     # Step 2: Check whether document exists
-    document = repository.get_document_by_id(document_uuid)
+    document = repository.get_document_by_id(document_uuid, current_user.id)
 
     if document is None:
         raise HTTPException(
@@ -248,25 +322,32 @@ def delete_document(
             status="deleting"
         )
 
-        # Step 4: Delete associated vectors from ChromaDB
-        vector_store = VectorStoreService()
+        # Step 4: Delete the original PDF and indexed vectors. Both operations
+        # are safe to retry while the document remains marked as deleting.
+        if document.file_path:
+            StorageService().delete_document(document.file_path)
 
-        vector_store.delete_document(
-            document_id=str(document_uuid)
-        )
+        vector_store = VectorStoreService()
+        vector_store.delete_document(document_id=str(document_uuid))
 
         # Step 5: Delete document record from PostgreSQL
-        repository.delete_document(document_uuid)
+        repository.delete_document(document_uuid, current_user.id)
 
         return {
             "message": "Document deleted successfully.",
             "document_id": str(document_uuid)
         }
 
+    except StorageServiceError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="Document storage is unavailable. The deletion can be retried.",
+        ) from error
+
     except Exception as error:
         db.rollback()
-
         raise HTTPException(
             status_code=500,
-            detail="Unable to delete the document. Please try again."
+            detail="Unable to delete the document. The deletion can be retried.",
         ) from error
