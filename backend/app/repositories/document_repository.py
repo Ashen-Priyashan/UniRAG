@@ -13,16 +13,20 @@ class DocumentRepository:
     def create_document(
         self,
         document_id: UUID,
+        user_id: UUID,
         filename: str,
         title: str | None,
-        total_pages: int
+        total_pages: int,
+        file_path: str | None = None
     ) -> Document:
 
         document = Document(
             id=document_id,
+            user_id=user_id,
             filename=filename,
             title=title,
             total_pages=total_pages,
+            file_path=file_path,
             total_chunks=0,
             ingestion_status="pending"
         )
@@ -55,19 +59,24 @@ class DocumentRepository:
 
         return document
 
-    def get_all_documents(self) -> list[Document]:
+    def get_all_documents(self, user_id: UUID) -> list[Document]:
         return (
             self.db.query(Document)
+            .filter(Document.user_id == user_id)
             .order_by(Document.created_at.desc())
             .all()
         )
 
-    def get_document_by_id(self, document_id: UUID) -> Document | None:
-        return self.db.get(Document, document_id)
+    def get_document_by_id(self, document_id: UUID, user_id: UUID) -> Document | None:
+        return (
+            self.db.query(Document)
+            .filter(Document.id == document_id, Document.user_id == user_id)
+            .first()
+        )
 
-    def delete_document(self, document_id: UUID) -> bool:
+    def delete_document(self, document_id: UUID, user_id: UUID) -> bool:
 
-        document = self.db.get(Document, document_id)
+        document = self.get_document_by_id(document_id, user_id)
 
         if document is None:
             return False
