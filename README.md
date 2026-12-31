@@ -1,94 +1,112 @@
-# UniRAG 
+# UniRAG
 
-**An AI-Powered University Learning Assistant using Retrieval-Augmented Generation (RAG).**
+**An AI-powered university study assistant using Retrieval-Augmented Generation (RAG).**
 
-UniRAG is an AI-powered study assistant designed to help university students understand lecture materials, generate study resources, and prepare for examinations.
+UniRAG helps students study from lecture materials. Students can upload PDFs, ask questions about indexed material, and receive AI-generated answers with source document IDs and page references. Conversations and messages are stored in PostgreSQL.
 
-By combining document retrieval with Large Language Models (LLMs), UniRAG allows students to interact with their academic materials and receive context-aware answers based on their uploaded documents.
+## Current Features
 
-##  Project Objectives
+- Upload and validate PDF lecture materials.
+- Extract PDF text with PyMuPDF.
+- Split extracted text into chunks, generate embeddings, and store them in ChromaDB.
+- Store document metadata in PostgreSQL.
+- Ask questions using the existing RAG pipeline and Google Gemini.
+- Restrict a question to a selected document or search across indexed documents.
+- Display returned source document IDs and page numbers.
+- Create, list, resume, and delete conversations.
+- Persist user and assistant messages in PostgreSQL.
+- Keep the user message if RAG fails; do not save a fabricated assistant response.
+- Use Alembic to manage PostgreSQL schema migrations.
 
-- Build an intelligent assistant that understands university lecture materials.
-- Implement a Retrieval-Augmented Generation (RAG) architecture.
-- Enable semantic search across academic documents.
-- Generate context-aware answers with source references.
-- Provide AI-powered learning and examination preparation tools.
+## Architecture
 
-##  Planned Features
+UniRAG uses separate stores for structured records and vector search:
 
-- **Document Management:** Upload and organize university lecture materials.
-- **AI Question Answering:** Ask questions about uploaded documents.
-- **Semantic Search:** Retrieve relevant information based on meaning.
-- **Lecture Summarization:** Generate summaries from academic materials.
-- **MCQ Generation:** Automatically generate multiple-choice questions.
-- **Flashcards:** Create revision flashcards.
-- **Quiz Generation:** Generate topic-based quizzes.
-- **Source References:** Identify the lecture materials and pages supporting generated answers.
-- **Exam Preparation:** Generate examination-style questions and revision resources.
+- **Supabase PostgreSQL** stores document metadata, conversations, and messages.
+- **ChromaDB** stores document chunks and embeddings for retrieval.
+- **Supabase Storage** is not currently used for original PDF files.
 
-##  Technology Stack
+The question-answering flow is:
 
-| Technology | Purpose |
-|---|---|
-| Python | Main programming language |
-| FastAPI | Backend development |
-| React | Frontend development |
-| TypeScript | Frontend programming |
-| Google Gemini API | LLM integration |
-| Sentence Transformers | Embedding generation |
-| ChromaDB | Vector database |
-| PostgreSQL | Relational database |
-| PyMuPDF | PDF processing |
-| Pytest | Automated testing |
-| Git & GitHub | Version control |
+1. The backend retrieves relevant chunks from ChromaDB.
+2. The existing RAG service builds a prompt from the retrieved material.
+3. Google Gemini generates an answer.
+4. The backend returns the answer and source references.
+5. For conversation messages, the user question and successful assistant response are persisted in PostgreSQL.
 
-##  Core Architecture
+## Technology Stack
 
-UniRAG follows a Retrieval-Augmented Generation architecture.
+### Backend
 
-The expected workflow:
+- Python 3.13
+- FastAPI
+- SQLAlchemy
+- Psycopg 3
+- Alembic
+- Pydantic Settings
+- Google Gemini API
+- Sentence Transformers
+- ChromaDB
+- PyMuPDF
+- Pytest and HTTPX
 
-1. Upload academic documents.
-2. Extract text from documents.
-3. Split text into smaller chunks.
-4. Generate embeddings.
-5. Store embeddings in a vector database.
-6. Retrieve relevant information based on user queries.
-7. Pass retrieved context to an LLM.
-8. Generate answers grounded in the uploaded materials.
+### Frontend
 
-##  Project Structure
+- React 19
+- TypeScript
+- Vite
+- Tailwind CSS 4
+- Axios
+- React Router DOM
+- Lucide React
+
+## Project Structure
 
 ```text
 UniRAG/
 ├── backend/
+│   ├── app/
+│   │   ├── api/v1/
+│   │   │   ├── ai.py
+│   │   │   ├── conversations.py
+│   │   │   ├── documents.py
+│   │   │   └── qa.py
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   └── database.py
+│   │   ├── models/
+│   │   │   ├── conversation.py
+│   │   │   ├── document.py
+│   │   │   └── message.py
+│   │   ├── repositories/
+│   │   │   ├── conversation_repository.py
+│   │   │   ├── document_repository.py
+│   │   │   └── message_repository.py
+│   │   └── services/
+│   │       ├── chunking_service.py
+│   │       ├── document_service.py
+│   │       ├── embedding_service.py
+│   │       ├── ingestion_service.py
+│   │       ├── llm_service.py
+│   │       ├── rag_service.py
+│   │       ├── retrieval_service.py
+│   │       └── vector_store_service.py
+│   ├── alembic/
+│   │   └── versions/
+│   ├── alembic.ini
+│   ├── requirements.txt
+│   └── tests/
 ├── frontend/
-├── data/
-│   ├── documents/
-│   └── processed/
-├── notebooks/
-├── docs/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   ├── .env.example
+│   └── package.json
 ├── .github/
 │   └── workflows/
+│       └── ci.yml
 ├── .gitignore
-├── LICENSE
 └── README.md
-```
-
-##  Project Status
-
-Currently in the initial development and configuration stage.
-
-The project will be developed incrementally, starting with the core RAG pipeline before expanding into advanced AI-powered learning features.
-
-##  Future Improvements
-
-- Hybrid Search and Reranking.
-- Multimodal RAG.
-- OCR for scanned documents.
-- Personalized learning recommendations.
-- AI-powered examination evaluation.
-
-##  License
-
-This project is licensed under the MIT License.
