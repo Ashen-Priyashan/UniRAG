@@ -17,6 +17,13 @@ class Conversation(Base):
         default=uuid.uuid4
     )
 
+    # Nullable for safe preservation of conversations created before Auth.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=True,
+        index=True
+    )
+
     title: Mapped[str] = mapped_column(
         String(255),
         nullable=False,
