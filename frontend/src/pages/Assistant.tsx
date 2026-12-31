@@ -290,8 +290,8 @@ function Assistant() {
               <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">Ask a question and UniRAG will search indexed lecture material, then show where its answer came from.</p>
               {documents.length === 0 && (
                 <div className="mt-5 max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left">
-                  <p className="text-sm font-semibold text-amber-950">No documents uploaded in this browser session</p>
-                  <p className="mt-1 text-xs leading-5 text-amber-900">With all indexed documents selected, the backend can still search lecture chunks already stored in ChromaDB. This page cannot list those documents or show their filenames until you upload them in this session.</p>
+                  <p className="text-sm font-semibold text-amber-950">No documents found in your saved library</p>
+                  <p className="mt-1 text-xs leading-5 text-amber-900">Upload a lecture PDF to add it to your library and select it as a search scope. With all indexed documents selected, answers use lecture chunks stored in ChromaDB.</p>
                   <Link to="/documents" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-amber-950 underline decoration-amber-400 underline-offset-4"><FileText size={15} />Upload a lecture PDF</Link>
                 </div>
               )}

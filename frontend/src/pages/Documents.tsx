@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, CheckCircle2, FileText, LoaderCircle, MessageCircle, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ExternalLink, FileText, LoaderCircle, MessageCircle, RefreshCw, Trash2, Upload, X } from "lucide-react";
 
 import { useAppData } from "../hooks/useAppData";
-import { getApiErrorMessage, uploadDocument } from "../services/api";
+import { deleteDocument as deleteDocumentRequest, getApiErrorMessage, getDocumentDownloadUrl, uploadDocument } from "../services/api";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -18,13 +18,17 @@ function formatDate(value: string) {
 
 function Documents() {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { documents, addDocument } = useAppData();
+  const { documents, addDocument, removeDocument, isLoadingDocuments, documentsError, refreshDocuments } = useAppData();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [openingDocumentId, setOpeningDocumentId] = useState<string | null>(null);
+  const [documentActionError, setDocumentActionError] = useState("");
 
   const selectFile = (file?: File) => {
     setError("");
@@ -80,6 +84,39 @@ function Documents() {
     }
   };
 
+  const handleOpenPdf = async (documentId: string) => {
+    const newTab = window.open("about:blank", "_blank");
+    if (newTab) newTab.opener = null;
+    setOpeningDocumentId(documentId);
+    setDocumentActionError("");
+    try {
+      const { url } = await getDocumentDownloadUrl(documentId);
+      if (newTab) newTab.location.replace(url);
+      else window.location.assign(url);
+    } catch (requestError: unknown) {
+      newTab?.close();
+      setDocumentActionError(getApiErrorMessage(requestError, "Could not open this PDF."));
+    } finally {
+      setOpeningDocumentId(null);
+    }
+  };
+
+  const handleDelete = async (documentId: string, filename: string) => {
+    if (deletingDocumentId || !window.confirm(`Delete "${filename}" and its indexed content?`)) return;
+
+    setDeletingDocumentId(documentId);
+    setDeleteError("");
+    try {
+      await deleteDocumentRequest(documentId);
+      removeDocument(documentId);
+      setSuccess(`${filename} was deleted.`);
+    } catch (requestError: unknown) {
+      setDeleteError(getApiErrorMessage(requestError, "Could not delete this document."));
+    } finally {
+      setDeletingDocumentId(null);
+    }
+  };
+
   return (
     <div className="space-y-7">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -128,14 +165,19 @@ function Documents() {
 
       <section>
         <div className="mb-4 flex items-end justify-between gap-4">
-          <div><h2 className="font-semibold text-slate-950">Recent uploads</h2><p className="mt-1 text-sm text-slate-500">Documents uploaded during this browser session</p></div>
+          <div><h2 className="font-semibold text-slate-950">Your documents</h2><p className="mt-1 text-sm text-slate-500">Documents saved in your UniRAG library</p></div>
           <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">{documents.length} {documents.length === 1 ? "document" : "documents"}</span>
         </div>
 
-        {documents.length === 0 ? (
+        {documentsError && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700"><span>{documentsError}</span><button type="button" onClick={() => void refreshDocuments()} className="inline-flex items-center gap-1.5 font-semibold"><RefreshCw size={14} />Retry</button></div>}
+        {deleteError && <p role="alert" className="mb-3 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
+        {documentActionError && <p role="alert" className="mb-3 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{documentActionError}</p>}
+        {isLoadingDocuments ? (
+          <div className="flex min-h-32 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500"><LoaderCircle size={16} className="animate-spin" />Loading saved documents…</div>
+        ) : documents.length === 0 && !documentsError ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-10 text-center">
             <div className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-50 text-slate-400"><FileText size={20} /></div>
-            <p className="mt-3 text-sm font-semibold text-slate-800">No session uploads yet</p>
+            <p className="mt-3 text-sm font-semibold text-slate-800">No documents yet</p>
             <p className="mt-1 text-xs text-slate-500">Your PDF will appear here after it has been processed.</p>
           </div>
         ) : (
@@ -145,24 +187,30 @@ function Documents() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><FileText size={19} /></div>
-                    <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-slate-900">{document.filename}</h3><p className="mt-1 text-xs text-slate-500">Added {formatDate(document.uploaded_at)}</p></div>
+                    <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-slate-900">{document.filename}</h3>{document.title && <p className="mt-1 break-words text-xs text-slate-500">{document.title}</p>}<p className="mt-1 text-xs text-slate-500">Added {formatDate(document.created_at)}</p></div>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold capitalize text-emerald-700"><CheckCircle2 size={14} />{document.ingestion_status}</span>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
                   <div><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Pages</p><p className="mt-1 text-sm font-semibold text-slate-800">{document.total_pages}</p></div>
                   <div><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Chunks</p><p className="mt-1 text-sm font-semibold text-slate-800">{document.total_chunks}</p></div>
-                  <div><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">File size</p><p className="mt-1 text-sm font-semibold text-slate-800">{formatFileSize(document.metadata.file_size_bytes)}</p></div>
+                  <div><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">File size</p><p className="mt-1 text-sm font-semibold text-slate-800">{document.file_size_bytes === null ? "Not available" : formatFileSize(document.file_size_bytes)}</p></div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <span className="truncate text-xs text-slate-400" title={document.document_id}>ID · {document.document_id}</span>
-                  <Link to="/assistant" state={{ documentId: document.document_id }} className="inline-flex items-center gap-2 rounded-lg border border-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><MessageCircle size={14} />Ask about this lecture</Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {document.has_file && <button type="button" onClick={() => void handleOpenPdf(document.document_id)} disabled={openingDocumentId !== null || deletingDocumentId !== null} aria-label={`Open original PDF for ${document.filename}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-wait disabled:opacity-50">{openingDocumentId === document.document_id ? <LoaderCircle size={14} className="animate-spin" /> : <ExternalLink size={14} />}{openingDocumentId === document.document_id ? "Opening…" : "Open PDF"}</button>}
+                    <Link to="/assistant" state={{ documentId: document.document_id }} className="inline-flex items-center gap-2 rounded-lg border border-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><MessageCircle size={14} />Ask about this lecture</Link>
+                    <button type="button" onClick={() => void handleDelete(document.document_id, document.filename)} disabled={deletingDocumentId !== null || isUploading} aria-label={`Delete ${document.filename}`} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-wait disabled:opacity-50">
+                      {deletingDocumentId === document.document_id ? <LoaderCircle size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      {deletingDocumentId === document.document_id ? "Deleting…" : "Delete"}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs leading-5 text-slate-400">The backend does not yet provide a document-list or delete endpoint. This list is kept in memory for the current session.</p>
       </section>
     </div>
   );
