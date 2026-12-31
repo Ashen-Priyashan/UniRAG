@@ -21,7 +21,8 @@ class RAGService:
         self,
         question: str,
         document_id: str | None = None,
-        n_results: int = 5
+        n_results: int = 5,
+        allowed_document_ids: list[str] | None = None,
     ) -> dict:
 
         if not question or not question.strip():
@@ -31,7 +32,8 @@ class RAGService:
         retrieved_chunks = self.retrieval_service.retrieve(
             query=question,
             n_results=n_results,
-            document_id=document_id
+            document_id=document_id,
+            allowed_document_ids=allowed_document_ids,
         )
 
         if not retrieved_chunks:

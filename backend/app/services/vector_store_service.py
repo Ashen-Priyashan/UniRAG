@@ -86,7 +86,8 @@ class VectorStoreService:
         self,
         query_embedding: list[float],
         n_results: int = 5,
-        document_id: str | None = None
+        document_id: str | None = None,
+        allowed_document_ids: list[str] | None = None,
     ) -> list[dict]:
 
         if not query_embedding:
@@ -104,6 +105,10 @@ class VectorStoreService:
 
         if document_id:
             query_filter = {"document_id": document_id}
+        elif allowed_document_ids is not None:
+            if not allowed_document_ids:
+                return []
+            query_filter = {"document_id": {"$in": allowed_document_ids}}
 
         results = self.collection.query(
             query_embeddings=[query_embedding],

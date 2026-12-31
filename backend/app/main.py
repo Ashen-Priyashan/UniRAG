@@ -3,6 +3,7 @@ from app.core.config import settings
 from app.api.v1.ai import router as ai_router
 from app.api.v1.documents import router as documents_router
 from app.api.v1.qa import router as qa_router
+from app.api.v1.conversations import router as conversations_router
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -24,6 +25,11 @@ app.include_router(
 
 app.include_router(
     qa_router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    conversations_router,
     prefix="/api/v1"
 )
 

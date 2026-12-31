@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.services.llm_service import LLMService
+from app.core.auth import AuthenticatedUser, get_current_user
 
 
 router = APIRouter(
@@ -23,7 +24,10 @@ class GenerateResponse(BaseModel):
 
 
 @router.post("/generate", response_model=GenerateResponse)
-async def generate_response(request: GenerateRequest):
+async def generate_response(
+    request: GenerateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
 
     try:
         llm = LLMService()

@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, BookOpen, FileText, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, BookOpen, FileText, LoaderCircle, MessageCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useAppData } from "../hooks/useAppData";
@@ -8,12 +8,12 @@ function formatDate(value: string) {
 }
 
 function Dashboard() {
-  const { documents, questionsAsked } = useAppData();
+  const { documents, questionsAsked, isLoadingDocuments, documentsError } = useAppData();
   const chunkCount = documents.reduce((total, document) => total + document.total_chunks, 0);
   const stats = [
-    { label: "Documents added", value: documents.length, note: "In this session", icon: FileText, tone: "blue" },
+    { label: "Documents added", value: isLoadingDocuments ? "…" : documents.length, note: "Saved in your library", icon: FileText, tone: "blue" },
     { label: "Questions explored", value: questionsAsked, note: "In this session", icon: MessageCircle, tone: "violet" },
-    { label: "Study chunks", value: chunkCount, note: "From session uploads", icon: BookOpen, tone: "emerald" },
+    { label: "Study chunks", value: isLoadingDocuments ? "…" : chunkCount, note: "From saved documents", icon: BookOpen, tone: "emerald" },
   ];
 
   return (
@@ -59,11 +59,15 @@ function Dashboard() {
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
               <h2 className="font-semibold text-slate-950">Recent documents</h2>
-              <p className="mt-1 text-sm text-slate-500">Files added during this session</p>
+              <p className="mt-1 text-sm text-slate-500">Recently added to your library</p>
             </div>
             <Link to="/documents" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-800">View all <ArrowRight size={15} /></Link>
           </div>
-          {documents.length === 0 ? (
+          {isLoadingDocuments ? (
+            <div className="flex min-h-32 items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle size={16} className="animate-spin" />Loading saved documents…</div>
+          ) : documentsError ? (
+            <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{documentsError}</p>
+          ) : documents.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
               <div className="mx-auto flex size-11 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm"><FileText size={20} /></div>
               <p className="mt-3 text-sm font-medium text-slate-700">Your session is ready for its first lecture</p>
@@ -77,7 +81,7 @@ function Dashboard() {
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><FileText size={18} /></div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-slate-800">{document.filename}</p>
-                    <p className="mt-1 text-xs text-slate-500">{document.total_pages} pages · {document.total_chunks} chunks · added {formatDate(document.uploaded_at)}</p>
+                    <p className="mt-1 text-xs text-slate-500">{document.total_pages} pages · {document.total_chunks} chunks · added {formatDate(document.created_at)}</p>
                   </div>
                   <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold capitalize text-emerald-700">{document.ingestion_status}</span>
                 </div>
@@ -103,7 +107,7 @@ function Dashboard() {
               <ArrowDownRight size={16} className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-700" />
             </Link>
           </div>
-          <p className="mt-4 text-xs leading-5 text-slate-400">Counts and recent files reflect this browser session. Persistent totals need a backend document listing endpoint.</p>
+          <p className="mt-4 text-xs leading-5 text-slate-400">Document totals and recent files come from your saved library. Question counts are for this browser session.</p>
         </div>
       </section>
     </div>

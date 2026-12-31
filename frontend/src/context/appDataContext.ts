@@ -1,11 +1,15 @@
 import { createContext } from "react";
 
-import type { SessionDocument, UploadedDocument } from "../types/document";
+import type { DocumentListItem, UploadedDocument } from "../types/document";
 
 export interface AppDataContextValue {
-  documents: SessionDocument[];
+  documents: DocumentListItem[];
+  isLoadingDocuments: boolean;
+  documentsError: string;
   questionsAsked: number;
   addDocument: (document: UploadedDocument) => void;
+  removeDocument: (documentId: string) => void;
+  refreshDocuments: () => Promise<void>;
   recordQuestion: () => void;
 }
 

@@ -21,7 +21,8 @@ class RetrievalService:
         self,
         query: str,
         n_results: int = 5,
-        document_id: str | None = None
+        document_id: str | None = None,
+        allowed_document_ids: list[str] | None = None,
     ) -> list[dict]:
 
         if not query or not query.strip():
@@ -36,7 +37,8 @@ class RetrievalService:
         results = self.vector_store_service.search(
             query_embedding=query_embedding,
             n_results=n_results,
-            document_id=document_id
+            document_id=document_id,
+            allowed_document_ids=allowed_document_ids,
         )
 
         return results

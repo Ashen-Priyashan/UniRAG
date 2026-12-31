@@ -170,5 +170,6 @@ def test_answer_question_with_specific_document(
     retrieval.retrieve.assert_called_once_with(
         query="Explain Hill Climbing.",
         n_results=3,
-        document_id="doc1"
+        document_id="doc1",
+        allowed_document_ids=None,
     )

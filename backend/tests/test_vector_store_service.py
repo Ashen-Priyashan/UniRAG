@@ -89,6 +89,29 @@ def test_search_documents(
     assert results[0]["chunk_id"] == "doc1_chunk_1"
 
 
+def test_search_documents_restricts_to_allowed_document_ids(
+    vector_store,
+    sample_chunks,
+    sample_embeddings,
+):
+    vector_store.add_documents(sample_chunks, sample_embeddings)
+
+    results = vector_store.search(
+        query_embedding=[0.1, 0.2, 0.3],
+        n_results=5,
+        allowed_document_ids=["doc1"],
+    )
+    empty_results = vector_store.search(
+        query_embedding=[0.1, 0.2, 0.3],
+        n_results=5,
+        allowed_document_ids=[],
+    )
+
+    assert len(results) == 2
+    assert all(item["metadata"]["document_id"] == "doc1" for item in results)
+    assert empty_results == []
+
+
 def test_get_document(
     vector_store,
     sample_chunks,

@@ -75,7 +75,8 @@ def test_retrieve_success(
     vector_store.search.assert_called_once_with(
         query_embedding=[0.1, 0.2, 0.3],
         n_results=5,
-        document_id=None
+        document_id=None,
+        allowed_document_ids=None,
     )
 
 
